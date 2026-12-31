@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#f5f7fb">
+<title>Radar das Extrações</title>
+<style>
+:root{--bg:#f4f7fb;--card:#fff;--ink:#202938;--muted:#718096;--line:#e7edf4;--blue:#4778e8;--blue2:#edf3ff;--green:#16845b;--orange:#d97706;--shadow:0 8px 28px rgba(35,55,90,.07)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+.wrap{max-width:1120px;margin:auto;padding:22px 16px 40px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+h1{font-size:clamp(23px,4vw,32px);margin:0;letter-spacing:-.7px} .sub{color:var(--muted);margin-top:4px;font-size:13px}
+.badge{background:#e9f8f1;color:var(--green);border-radius:20px;padding:7px 11px;font-size:12px;font-weight:700;white-space:nowrap}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 1px 12px;margin-bottom:12px}
+.tab{border:1px solid var(--line);background:#fff;color:#536174;padding:10px 16px;border-radius:12px;font-weight:700;white-space:nowrap;cursor:pointer}
+.tab.active{background:var(--blue);color:#fff;border-color:var(--blue);box-shadow:0 5px 14px #4778e833}
+.status{background:#fff;border:1px solid var(--line);border-radius:13px;padding:11px 14px;margin-bottom:14px;color:var(--muted);font-size:13px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:17px;box-shadow:var(--shadow);min-width:0}
+.card h2{font-size:16px;margin:0 0 4px}.hint{font-size:12px;color:var(--muted);margin-bottom:12px}
+.full{grid-column:1/-1}
+.latest{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.number{font-size:30px;font-weight:850;letter-spacing:1px;color:var(--blue);background:var(--blue2);padding:8px 14px;border-radius:13px}
+.latest strong{display:block;font-size:15px}.latest small{color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.3px;padding:8px 6px;border-bottom:1px solid var(--line)}td{padding:9px 6px;border-bottom:1px solid #f0f3f7}tr:last-child td{border-bottom:0}
+.pill{display:inline-block;border-radius:9px;padding:3px 8px;background:#f0f4fa;font-weight:700;font-size:12px}
+.rank{font-weight:800;color:var(--blue)}.muted{color:var(--muted)}.empty{padding:18px;text-align:center;color:var(--muted);background:#f8fafc;border-radius:12px;font-size:13px}
+.cardsmall{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.animal{background:#f7f9fc;border:1px solid var(--line);border-radius:12px;padding:10px 8px;text-align:center}
+.animal b{display:block;font-size:13px}.animal span{display:block;font-size:11px;color:var(--muted);margin-top:3px}
+.footer{color:var(--muted);font-size:11px;text-align:center;margin-top:18px}
+.error{color:#b42318;background:#fff2f0;border:1px solid #ffd5ce;padding:12px;border-radius:12px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.cardsmall{grid-template-columns:repeat(2,minmax(0,1fr))}.cardsmall .animal:last-child{grid-column:1/-1}header{align-items:flex-start}.badge{font-size:11px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div><h1>🐾 Radar das Extrações</h1><div class="sub">Painel histórico • análise do 1º prêmio • últimos 15 dias</div></div>
+ <div class="badge" id="liveBadge">● Preparando consulta</div>
+</header>
+<nav class="tabs" id="tabs">
+ <button class="tab active" data-key="rio">🌆 Rio de Janeiro</button>
+ <button class="tab" data-key="look">🌿 Look</button>
+ <button class="tab" data-key="nacional">🇧🇷 Nacional</button>
+ <button class="tab" data-key="federal">🏛️ Federal</button>
+</nav>
+<div class="status"><span id="statusText">Buscando resultados...</span><span id="updatedText">Atualização automática: 60 segundos</span></div>
+<main id="content"><div class="card"><div class="empty">Carregando os resultados da API…</div></div></main>
+<div class="footer">As estatísticas descrevem apenas resultados anteriores. Não são previsão nem garantia de resultados futuros.</div>
+</div>
+<script>
+const ANIMAIS=["Avestruz","Águia","Burro","Borboleta","Cachorro","Cabra","Carneiro","Camelo","Cobra","Coelho","Cavalo","Elefante","Galo","Gato","Jacaré","Leão","Macaco","Porco","Pavão","Peru","Touro","Tigre","Urso","Veado","Vaca"];
+const PREGO={1:24,2:23,3:22,4:21,5:20,6:19,7:18,8:17,9:16,10:15,11:14,12:13,13:12,14:11,15:10,16:9,17:8,18:7,19:6,20:5,21:4,22:3,23:2,24:1};
+const LABEL={rio:"Rio de Janeiro",look:"Look",nacional:"Nacional",federal:"Federal"};
+let dados={},aba="rio",atualizado="";
+function grupo(m){let d=Number(String(m||"").slice(-2));return d===0?25:Math.ceil(d/4)}
+function nome(g){return ANIMAIS[g-1]||"—"}
+function fmtData(s){if(!s)return "—";let p=s.split("-");return p.length===3?`${p[0]}/${p[1]}/${p[2]}`:s}
+function ordenar(arr){return [...arr].sort((a,b)=>{let da=(a.data||"").split("-").reverse().join("");let db=(b.data||"").split("-").reverse().join("");return da.localeCompare(db)||(a.horario||"").localeCompare(b.horario||"")})}
+function safe(s){return String(s??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function estatLinhas(rows){
+ const map={};rows.forEach((r,i)=>{let h=r.horario||"Horário não informado";if(!map[h])map[h]={h,n:0,last:null,lastIndex:i};map[h].n++;map[h].last=r;map[h].lastIndex=i});
+ return Object.values(map).map(x=>({...x,desde:rows.length-1-x.lastIndex})).sort((a,b)=>a.n-b.n||b.desde-a.desde||a.h.localeCompare(b.h));
+}
+function atrasados(rows){
+ const last={};rows.forEach((r,i)=>{let g=Number(r.grupo)||grupo(r.milhar);if(g>=1&&g<=25)last[g]=i});
+ return ANIMAIS.map((a,i)=>({g:i+1,n:a,desde:last[i+1]===undefined?rows.length:rows.length-1-last[i+1]})).sort((a,b)=>b.desde-a.desde).slice(0,5);
+}
+function puxadas(rows,origem){
+ const count={};for(let i=1;i<rows.length;i++){let prev=Number(rows[i-1].grupo)||grupo(rows[i-1].milhar);let next=Number(rows[i].grupo)||grupo(rows[i].milhar);if(prev===origem)count[next]=(count[next]||0)+1}
+ return Object.entries(count).map(([g,n])=>({g:+g,n})).sort((a,b)=>b.n-a.n).slice(0,5);
+}
+function render(){
+ const pack=dados[aba]||{};let rows=ordenar(pack.resultados||[]);
+ const root=document.getElementById("content");
+ if(!rows.length){root.innerHTML=`<div class="card"><h2>${LABEL[aba]}</h2><div class="empty">${aba==="federal"?"A API ainda não encontrou o endereço histórico correto para os resultados da Federal. A aba ficará disponível assim que a fonte for ajustada.":"Nenhum resultado foi retornado para este período."}</div></div>`;return}
+ const latest=rows[rows.length-1],g=Number(latest.grupo)||grupo(latest.milhar),linhas=estatLinhas(rows),late=atrasados(rows),px=puxadas(rows,g),pg=PREGO[g];
+ const linhaHtml=linhas.map(x=>`<tr><td><b>${safe(x.h)}</b></td><td>${x.n}</td><td>${fmtData(x.last.data)} <span class="muted">${safe(x.last.horario||"")}</span></td><td><span class="pill">${x.desde} extração(ões)</span></td></tr>`).join("");
+ const atrasoHtml=late.map((x,i)=>`<div class="animal"><b>${i+1}. ${x.n}</b><span>Grupo ${String(x.g).padStart(2,"0")}</span><span>${x.desde} extração(ões) sem cabeça</span></div>`).join("");
+ const puxadaHtml=px.length?px.map((x,i)=>`<tr><td class="rank">${i+1}º</td><td>${String(x.g).padStart(2,"0")} – ${nome(x.g)}</td><td>${x.n} vez(es)</td></tr>`).join(""):`<tr><td colspan="3" class="muted">Ainda não há transições suficientes.</td></tr>`;
+ root.innerHTML=`
+ <div class="grid">
+  <section class="card full"><h2>📌 Última extração — ${LABEL[aba]}</h2><div class="hint">Registro mais recente encontrado na consulta</div><div class="latest"><div class="number">${safe(latest.milhar)}</div><div><strong>Grupo ${String(g).padStart(2,"0")} — ${nome(g)}</strong><small>${fmtData(latest.data)} • ${safe(latest.horario||"Horário não informado")}</small></div></div></section>
+  <section class="card full"><h2>🕒 Linhas por frequência</h2><div class="hint">Da linha que menos apareceu à que mais apareceu no período. “Desde a última” conta extrações desta loteria.</div><div style="overflow-x:auto"><table><thead><tr><th>Horário / linha</th><th>Vezes</th><th>Última ocorrência</th><th>Desde a última</th></tr></thead><tbody>${linhaHtml}</tbody></table></div></section>
+  <section class="card full"><h2>🐾 5 grupos há mais tempo sem sair na cabeça</h2><div class="hint">Considera o grupo do 1º prêmio e a quantidade de extrações observadas desde a última aparição.</div><div class="cardsmall">${atrasoHtml}</div></section>
+  <section class="card"><h2>🔁 Puxadas do grupo atual</h2><div class="hint">Grupos que apareceram depois do grupo ${String(g).padStart(2,"0")} (${nome(g)}) no histórico consultado.</div><table><thead><tr><th>Posição</th><th>Grupo sucessor</th><th>Ocorrências</th></tr></thead><tbody>${puxadaHtml}</tbody></table></section>
+  <section class="card"><h2>🧲 Prego</h2><div class="hint">Correspondência da tabela de prego informada.</div>${pg?`<div class="latest"><div class="number">${String(pg).padStart(2,"0")}</div><div><strong>${nome(pg)}</strong><small>Grupo prego do ${nome(g)}</small></div></div>`:`<div class="empty">Vaca não tem prego na tabela.</div>`}<div style="height:12px"></div><h2>🧮 Resumo matemático</h2><div class="hint">Milhar atual: ${safe(latest.milhar)} • soma dos algarismos: ${String(latest.milhar||"").split("").reduce((a,b)=>a+(Number(b)||0),0)}</div><div class="empty">As operações aritméticas não permitem determinar o próximo resultado. Use os dados acima como estatística histórica, não como previsão.</div></section>
+ </div>`;
+}
+async function carregar(){
+ const badge=document.getElementById("liveBadge");badge.textContent="● Atualizando…";
+ try{
+  const res=await fetch("/api/resultados",{cache:"no-store"});if(!res.ok)throw new Error("A API respondeu com HTTP "+res.status);
+  const json=await res.json();if(!json.loterias)throw new Error("A resposta da API não contém a lista de loterias.");
+  dados={};json.loterias.forEach(x=>dados[x.loteria]=x);atualizado=json.atualizado_em||"";
+  const d=atualizado?new Date(atualizado):new Date();document.getElementById("statusText").textContent=`Consulta concluída • período de ${json.periodo||15} dias • ${json.premios_analisados?.join(", ")||"1º prêmio"}`;
+  document.getElementById("updatedText").textContent="Atualizado às "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  badge.textContent="● Conectado";badge.style.background="#e9f8f1";badge.style.color="#16845b";render();
+ }catch(e){badge.textContent="● Falha na conexão";badge.style.background="#fff2f0";badge.style.color="#b42318";document.getElementById("statusText").textContent=e.message;document.getElementById("content").innerHTML=`<div class="error">Não foi possível carregar os resultados. Confira se a rota <b>/api/resultados</b> está funcionando e tente atualizar a página.<br><br>${safe(e.message)}</div>`}
+}
+document.getElementById("tabs").addEventListener("click",e=>{let b=e.target.closest("button[data-key]");if(!b)return;aba=b.dataset.key;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));render()});
+carregar();setInterval(carregar,60000);
+</script>
+</body>
+</html>
