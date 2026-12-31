@@ -32,7 +32,7 @@ return `${dia}-${mes}-${ano}`;
 function limparHTML(html) {
 return replacer
   .replace(/<script[\s\S]*?<\/script>/gi, " ")
-.replace(/<style[\s\S]?</style>/gi, " ")
+.replace(/<style[\s\S]*?<\/style>/gi, " ")
 .replace(/</(h[1-6]|p|li|div|tr|section|article)>/gi, "\n")
 .replace(/<[^>]*>/g, " ")
 .replace(/ /g, " ")
