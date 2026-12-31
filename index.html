@@ -61,8 +61,12 @@ function fmtData(s){if(!s)return "—";let p=s.split("-");return p.length===3?`$
 function ordenar(arr){return [...arr].sort((a,b)=>{let da=(a.data||"").split("-").reverse().join("");let db=(b.data||"").split("-").reverse().join("");return da.localeCompare(db)||(a.horario||"").localeCompare(b.horario||"")})}
 function safe(s){return String(s??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function estatLinhas(rows){
- const map={};rows.forEach((r,i)=>{let h=r.horario||"Horário não informado";if(!map[h])map[h]={h,n:0,last:null,lastIndex:i};map[h].n++;map[h].last=r;map[h].lastIndex=i});
- return Object.values(map).map(x=>({...x,desde:rows.length-1-x.lastIndex})).sort((a,b)=>a.n-b.n||b.desde-a.desde||a.h.localeCompare(b.h));
+ const horarios=[...new Set(rows.map(r=>r.horario||"Horário não informado"))].sort((a,b)=>a.localeCompare(b));
+ return horarios.map((h,i)=>{
+  let lastIndex=-1;
+  rows.forEach((r,j)=>{if((r.horario||"Horário não informado")===h)lastIndex=j});
+  return {numero:i+1,desde:lastIndex<0?rows.length:rows.length-1-lastIndex};
+ }).sort((a,b)=>b.desde-a.desde||a.numero-b.numero);
 }
 function atrasados(rows){
  const last={};rows.forEach((r,i)=>{let g=Number(r.grupo)||grupo(r.milhar);if(g>=1&&g<=25)last[g]=i});
@@ -77,13 +81,13 @@ function render(){
  const root=document.getElementById("content");
  if(!rows.length){root.innerHTML=`<div class="card"><h2>${LABEL[aba]}</h2><div class="empty">${aba==="federal"?"A API ainda não encontrou o endereço histórico correto para os resultados da Federal. A aba ficará disponível assim que a fonte for ajustada.":"Nenhum resultado foi retornado para este período."}</div></div>`;return}
  const latest=rows[rows.length-1],g=Number(latest.grupo)||grupo(latest.milhar),linhas=estatLinhas(rows),late=atrasados(rows),px=puxadas(rows,g),pg=PREGO[g];
- const linhaHtml=linhas.map(x=>`<tr><td><b>${safe(x.h)}</b></td><td>${x.n}</td><td>${fmtData(x.last.data)} <span class="muted">${safe(x.last.horario||"")}</span></td><td><span class="pill">${x.desde} extração(ões)</span></td></tr>`).join("");
+ const linhaHtml=linhas.map(x=>`<tr><td><b>Linha ${x.numero}</b></td><td><span class="pill">Está há ${x.desde} extração(ões) sem sair</span></td></tr>`).join("");
  const atrasoHtml=late.map((x,i)=>`<div class="animal"><b>${i+1}. ${x.n}</b><span>Grupo ${String(x.g).padStart(2,"0")}</span><span>${x.desde} extração(ões) sem cabeça</span></div>`).join("");
  const puxadaHtml=px.length?px.map((x,i)=>`<tr><td class="rank">${i+1}º</td><td>${String(x.g).padStart(2,"0")} – ${nome(x.g)}</td><td>${x.n} vez(es)</td></tr>`).join(""):`<tr><td colspan="3" class="muted">Ainda não há transições suficientes.</td></tr>`;
  root.innerHTML=`
  <div class="grid">
   <section class="card full"><h2>📌 Última extração — ${LABEL[aba]}</h2><div class="hint">Registro mais recente encontrado na consulta</div><div class="latest"><div class="number">${safe(latest.milhar)}</div><div><strong>Grupo ${String(g).padStart(2,"0")} — ${nome(g)}</strong><small>${fmtData(latest.data)} • ${safe(latest.horario||"Horário não informado")}</small></div></div></section>
-  <section class="card full"><h2>🕒 Linhas por frequência</h2><div class="hint">Da linha que menos apareceu à que mais apareceu no período. “Desde a última” conta extrações desta loteria.</div><div style="overflow-x:auto"><table><thead><tr><th>Horário / linha</th><th>Vezes</th><th>Última ocorrência</th><th>Desde a última</th></tr></thead><tbody>${linhaHtml}</tbody></table></div></section>
+  <section class="card full"><h2>🕒 Linhas — tempo sem sair</h2><div class="hint">Todas as linhas, da que está há mais extrações sem sair até a mais recente.</div><div style="overflow-x:auto"><table><thead><tr><th>Linha</th><th>Tempo sem sair</th></tr></thead><tbody>${linhaHtml}</tbody></table></div></section>
   <section class="card full"><h2>🐾 5 grupos há mais tempo sem sair na cabeça</h2><div class="hint">Considera o grupo do 1º prêmio e a quantidade de extrações observadas desde a última aparição.</div><div class="cardsmall">${atrasoHtml}</div></section>
   <section class="card"><h2>🔁 Puxadas do grupo atual</h2><div class="hint">Grupos que apareceram depois do grupo ${String(g).padStart(2,"0")} (${nome(g)}) no histórico consultado.</div><table><thead><tr><th>Posição</th><th>Grupo sucessor</th><th>Ocorrências</th></tr></thead><tbody>${puxadaHtml}</tbody></table></section>
   <section class="card"><h2>🧲 Prego</h2><div class="hint">Correspondência da tabela de prego informada.</div>${pg?`<div class="latest"><div class="number">${String(pg).padStart(2,"0")}</div><div><strong>${nome(pg)}</strong><small>Grupo prego do ${nome(g)}</small></div></div>`:`<div class="empty">Vaca não tem prego na tabela.</div>`}<div style="height:12px"></div><h2>🧮 Resumo matemático</h2><div class="hint">Milhar atual: ${safe(latest.milhar)} • soma dos algarismos: ${String(latest.milhar||"").split("").reduce((a,b)=>a+(Number(b)||0),0)}</div><div class="empty">As operações aritméticas não permitem determinar o próximo resultado. Use os dados acima como estatística histórica, não como previsão.</div></section>
